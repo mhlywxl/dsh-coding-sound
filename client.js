@@ -118,12 +118,6 @@ window.__ModuleLoader__.load({
       .dcs-chip[aria-pressed="true"]{background:var(--dsw-alias-brand-primary,#2f6feb);border-color:transparent;color:#fff}
       .dcs-chip:disabled{opacity:.45;cursor:default}
       .dcs-chip:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,currentColor);outline-offset:2px}
-      .dcs-nav{display:inline-flex;align-items:center;gap:6px;min-width:0;color:inherit}
-      .dcs-nav-icon{display:inline-flex;flex:none;align-items:center}
-      .dcs-nav-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      /* The shell's nav falls back to a gear for section ids it does not know; hide
-         that fallback only on the row carrying our own speaker label. */
-      button:has(> span [data-coding-sound-nav])>svg{display:none}
       @media (prefers-reduced-motion: no-preference){.dcs-toggle svg{transition:transform .12s ease}}
       `;
 
@@ -250,10 +244,10 @@ window.__ModuleLoader__.load({
       /** Inline glyphs shared by the Settings section and the plugin body. */
 
       /** A speaker glyph in the host's label color. */
-      function speakerIcon() {
+      function speakerIcon(size = 16) {
         return h(
           "svg",
-          { viewBox: "0 0 24 24", width: 16, height: 16, fill: "none", "aria-hidden": true },
+          { viewBox: "0 0 24 24", width: size, height: size, fill: "none", "aria-hidden": true },
           h("path", {
             d: "M4 9.5h3.2L11 6.2a.9.9 0 0 1 1.4.7v10.2a.9.9 0 0 1-1.4.7L7.2 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z",
             fill: "currentColor",
@@ -265,6 +259,15 @@ window.__ModuleLoader__.load({
             strokeLinecap: "round",
           }),
         );
+      }
+
+      /**
+       * The Settings nav glyph. The shell owns the button and icon container and
+       * passes the requested square edge; this component only supplies the drawing.
+       */
+      function CodingSoundIcon(props) {
+        const size = typeof props?.size === "number" ? props.size : 16;
+        return speakerIcon(size);
       }
 
       function playIcon() {
@@ -3023,7 +3026,10 @@ window.__ModuleLoader__.load({
       /** The Host settings-form handle for this plugin, when a Config row exists. */
       function configFormHandle(ctx) {
         try {
-          const forms = ctx.configForms;
+          // `ctx.get` reads a service without declaring it in `inject`, so the sound
+          // plugin keeps loading on compositions that do not mount the settings form
+          // provider; a row with no Config simply has no handle.
+          const forms = typeof ctx.get === "function" ? ctx.get("configForms") : undefined;
           if (forms === null || forms === undefined || typeof forms.get !== "function") return undefined;
           return forms.get(SETTINGS_SCOPE);
         } catch {
@@ -3037,6 +3043,10 @@ window.__ModuleLoader__.load({
        * @param {import('@deepseek-ai/cordis').Context} ctx client root context.
        */
       function apply(ctx) {
+        // Resolve required client services before allocating anything: an undeclared
+        // injection must fail the plugin while it still owns no resource.
+        const statusSource = ctx.uiSession.sessionStatus;
+        const currentSource = ctx.uiSession.adapter.current;
         const document = globalThis.document;
         const bus = new AudioBus();
         const host = configFormHandle(ctx);
@@ -3180,21 +3190,26 @@ window.__ModuleLoader__.load({
                   name: "settings.section",
                   id: SECTION_ID,
                   order: SECTION_ORDER,
-                  // The host maps nav icons by section id and falls back to a gear for
-                  // unknown ids, so the speaker glyph travels inside the label here and
-                  // the stylesheet hides that fallback gear for this row only.
-                  label: () =>
-                    h(
-                      "span",
-                      { className: "dcs-nav", "data-coding-sound-nav": "" },
-                      h("span", { className: "dcs-nav-icon", "aria-hidden": true }, speakerIcon()),
-                      h("span", { className: "dcs-nav-text" }, t("nav")),
-                    ),
+                  // DSH resolves the nav glyph through `settings.section.icon` and
+                  // falls back to its own icon for unknown section ids, so the label
+                  // stays plain localized text.
+                  label: () => t("nav"),
                 },
                 SoundSection,
               ),
             ),
           "coding-sound: settings section",
+        );
+
+        ctx.effect(
+          () =>
+            ctx.slots.inject("settings.section.icon", () =>
+              ctx.slots.register(
+                { name: "settings.section.icon", id: SECTION_ID, order: SECTION_ORDER },
+                CodingSoundIcon,
+              ),
+            ),
+          "coding-sound: settings nav icon",
         );
 
         // The audio graph may only start inside a gesture; opening the context there
@@ -3203,11 +3218,8 @@ window.__ModuleLoader__.load({
         document?.addEventListener("keydown", unlock, { capture: true });
         document?.addEventListener("visibilitychange", onVisibility);
 
-        observer.start();
-        voices.startPulseScheduler();
-
-        const statusSource = ctx.uiSession.sessionStatus;
-        const currentSource = ctx.uiSession.adapter.current;
+        // Subscribe before starting timers or the transcript observer, so a failure
+        // leaves nothing running.
         const stopStatus = statusSource.subscribe(() => voices.apply(statusSource.getSnapshot()));
         const stopCurrent = currentSource.subscribe(() => {
           voices.setCurrent();
@@ -3215,6 +3227,9 @@ window.__ModuleLoader__.load({
           void bus.resume();
         });
         voices.apply(statusSource.getSnapshot());
+
+        observer.start();
+        voices.startPulseScheduler();
 
         // The Host Config is the base layer when a row carries one; the browser's own
         // document always wins over it. Watching it keeps a Host-side edit effective
@@ -3248,7 +3263,10 @@ window.__ModuleLoader__.load({
       }
 
       return {
-        inject: ["slots", "uiSession", "locale"],
+        // `uiSession.sessionStatus` is its own client service since DSH 0.2.2-rc.2:
+        // the table lives in @deepseek-ai/dsh-client-ui-session-status and must be
+        // declared here or reading it throws "cannot get property ... without inject".
+        inject: ["slots", "uiSession", "uiSession.sessionStatus", "locale"],
         apply,
         __test,
       };

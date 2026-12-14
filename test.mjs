@@ -46,7 +46,7 @@ function loadBundle() {
 }
 
 const plugin = loadBundle();
-assert.deepEqual(plugin.inject, ["slots", "uiSession", "locale"]);
+assert.deepEqual(plugin.inject, ["slots", "uiSession", "uiSession.sessionStatus", "locale"]);
 const parts = plugin.__test;
 const presets = parts.presets;
 const settings = parts.settings;
@@ -143,6 +143,11 @@ test("package manifest and cordis patch agree on the package name", () => {
   assert.equal(manifest.dsh.bundle.patch, "./cordis.patch.yml");
   assert.equal(manifest.dsh.client.platform, "web");
   assert.equal(manifest.dsh.client.immediately, true);
+  assert.equal(manifest.engines.dsh, "^0.3.0-rc.1", "the client half targets the current DSH client API");
+  assert.ok(
+    manifest.dsh.client.inject.includes("@deepseek-ai/dsh-client-ui-session-status"),
+    "the status table row must load before this plugin",
+  );
   assert.equal(manifest.exports["."], "./index.js");
   assert.equal(manifest.exports["./client"], "./client.js", "the browser half must be exported");
   assert.equal(manifest.exports["./locale/*.json"], "./locale/*.json");
@@ -1291,13 +1296,48 @@ class FakeAudioContext {
   }
 }
 
-/** A Cordis client context with just the services this plugin uses. */
-function fakeClientContext() {
+/**
+ * A Cordis client context with just the services this plugin uses.
+ *
+ * `inject` mirrors Cordis' access rule for nested services: reading
+ * `ctx.uiSession.sessionStatus` throws unless the plugin declared
+ * `'uiSession.sessionStatus'`, the exact failure this plugin hit on DSH
+ * 0.2.2-rc.2 and newer.
+ */
+function fakeClientContext({ inject = [] } = {}) {
   const disposers = [];
   const registrations = [];
   const statusListeners = new Set();
   const currentListeners = new Set();
   let status = new Map();
+  const declared = new Set(inject);
+  const sessionStatus = {
+    getSnapshot: () => status,
+    subscribe: (listener) => {
+      statusListeners.add(listener);
+      return () => statusListeners.delete(listener);
+    },
+  };
+  const uiSession = {
+    adapter: {
+      current: {
+        getSnapshot: () => ({ key: "a" }),
+        subscribe: (listener) => {
+          currentListeners.add(listener);
+          return () => currentListeners.delete(listener);
+        },
+      },
+    },
+  };
+  Object.defineProperty(uiSession, "sessionStatus", {
+    enumerable: true,
+    get: () => {
+      if (!declared.has("uiSession.sessionStatus")) {
+        throw new Error('cannot get property "uiSession.sessionStatus" without inject');
+      }
+      return sessionStatus;
+    },
+  });
   const ctx = {
     effect: (callback) => {
       const dispose = callback();
@@ -1316,24 +1356,7 @@ function fakeClientContext() {
         return () => {};
       },
     },
-    uiSession: {
-      sessionStatus: {
-        getSnapshot: () => status,
-        subscribe: (listener) => {
-          statusListeners.add(listener);
-          return () => statusListeners.delete(listener);
-        },
-      },
-      adapter: {
-        current: {
-          getSnapshot: () => ({ key: "a" }),
-          subscribe: (listener) => {
-            currentListeners.add(listener);
-            return () => currentListeners.delete(listener);
-          },
-        },
-      },
-    },
+    uiSession,
     configForms: { get: () => undefined },
     get: () => undefined,
   };
@@ -1381,14 +1404,30 @@ test("the built client module applies cleanly against a fake runtime", () => {
     const spec = globalThis.__SPEC__;
     assert.equal(spec.id, "dsh-coding-sound");
     const module = spec.factory(() => ReactStub);
-    assert.deepEqual(module.inject, ["slots", "uiSession", "locale"]);
+    assert.deepEqual(module.inject, ["slots", "uiSession", "uiSession.sessionStatus", "locale"]);
 
-    runtime = fakeClientContext();
+    // A context that enforces the same inject rule as Cordis: the plugin must
+    // declare the status table before it may read it.
+    const legacyRuntime = fakeClientContext({ inject: ["slots", "uiSession", "locale"] });
+    assert.throws(
+      () => module.apply(legacyRuntime.ctx),
+      /cannot get property "uiSession\.sessionStatus" without inject/,
+      "the declared inject list is what keeps the plugin loadable on 0.3.x",
+    );
+
+    runtime = fakeClientContext({ inject: module.inject });
     module.apply(runtime.ctx);
-    assert.equal(runtime.registrations.length, 1);
-    assert.equal(runtime.registrations[0].options.name, "settings.section");
-    assert.equal(runtime.registrations[0].options.id, "coding-sound");
-    assert.equal(typeof runtime.registrations[0].component, "function");
+    assert.equal(runtime.registrations.length, 2);
+    const sectionIndex = runtime.registrations.findIndex((entry) => entry.options.name === "settings.section");
+    const iconIndex = runtime.registrations.findIndex((entry) => entry.options.name === "settings.section.icon");
+    assert.ok(sectionIndex >= 0, "the settings section registers");
+    assert.ok(iconIndex >= 0, "the nav icon registers through settings.section.icon");
+    const sectionRegistration = runtime.registrations[sectionIndex];
+    assert.equal(sectionRegistration.options.id, "coding-sound");
+    assert.equal(typeof sectionRegistration.component, "function");
+    const iconRegistration = runtime.registrations[iconIndex];
+    assert.equal(iconRegistration.options.id, "coding-sound");
+    assert.equal(typeof iconRegistration.component, "function");
 
     // A session starting opens the shared context; approval pauses its music and
     // rings the attention chime; finishing stops it and schedules completion.
@@ -1420,11 +1459,16 @@ test("the built client module applies cleanly against a fake runtime", () => {
       walk(root);
       return found;
     };
-    const SoundSection = runtime.registrations[0].component;
-    const registration = runtime.registrations[0].options;
+    const SoundSection = sectionRegistration.component;
+    const registration = sectionRegistration.options;
     const navLabel = registration.label();
-    assert.equal(navLabel.props.className, "dcs-nav");
-    assert.equal(navLabel.props["data-coding-sound-nav"], "");
+    assert.equal(navLabel, "nav");
+    // The nav glyph is the shell's business now: the icon slot draws it at the
+    // size the shell asks for and the shell wraps the button itself.
+    const icon = iconRegistration.component({ size: 16, active: true });
+    assert.equal(icon.type, "svg");
+    assert.equal(icon.props.width, 16);
+    assert.equal(icon.props.height, 16);
     const first = SoundSection({});
     assert.equal(first.props.className, "dcs-stack");
     // The main card is grouped by category: the music layer (with its own two

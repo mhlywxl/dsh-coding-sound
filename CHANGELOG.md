@@ -4,6 +4,18 @@
 
 This file records public releases of `dsh-coding-sound`; each version ends with a one-line English summary.
 
+## [0.3.0] - 2026-12-14
+
+### Changed
+
+- **适配 DSH 0.3.0-rc.1（当前版本）。** 会话状态表在 DSH 0.2.2-rc.2 起是独立客户端服务 `uiSession.sessionStatus`：插件的 Cordis `inject` 与 `package.json` 的 `dsh.client.inject` 都补上了 `uiSession.sessionStatus` / `@deepseek-ai/dsh-client-ui-session-status`，否则读取会抛 `cannot get property "uiSession.sessionStatus" without inject`，整个客户端半在初始化时静默失败、设置里不再出现「声音与提醒」。
+- **导航图标改用官方的 `settings.section.icon` 插槽。** 以前把扬声器图标塞进 `settings.section` 的 label 里，再用 `button:has(...)` 隐藏宿主默认齿轮；0.3.0 的宿主改为按 section id 查找图标并保留默认回退，插件现在注册同名图标组件、label 只返回纯文本，脆弱的 DOM 选择器与样式一并删除。
+- **Host 配置改为 `ctx.get("configForms")` 读取。** 行没有 `Config` 时不再依赖未注入服务而抛错后被吞掉；行为不变（浏览器 `localStorage` 仍是首选来源）。
+- **声明 `engines.dsh: ^0.3.0-rc.1`。** 插件不再在 0.2.x 上假装可用；`client.js` 按 React 19 运行时重新构建，运行时依赖仍只有浏览器模块表里的 `react`。
+- 版本升到 0.3.0。
+
+**English summary:** Adapt to DSH 0.3.0-rc.1: inject the separate `uiSession.sessionStatus` service (and list `@deepseek-ai/dsh-client-ui-session-status` in `dsh.client.inject`), register the nav glyph through the official `settings.section.icon` slot instead of the label-plus-CSS workaround, read the optional Host config forms with `ctx.get`, declare `engines.dsh: ^0.3.0-rc.1`, and rebuild the prebuilt `client.js` against React 19. Version 0.3.0.
+
 ## [0.2.0] - 2026-11-20
 
 ### Changed

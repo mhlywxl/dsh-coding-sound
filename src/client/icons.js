@@ -1,10 +1,10 @@
 /** Inline glyphs shared by the Settings section and the plugin body. */
 
 /** A speaker glyph in the host's label color. */
-function speakerIcon() {
+function speakerIcon(size = 16) {
   return h(
     "svg",
-    { viewBox: "0 0 24 24", width: 16, height: 16, fill: "none", "aria-hidden": true },
+    { viewBox: "0 0 24 24", width: size, height: size, fill: "none", "aria-hidden": true },
     h("path", {
       d: "M4 9.5h3.2L11 6.2a.9.9 0 0 1 1.4.7v10.2a.9.9 0 0 1-1.4.7L7.2 14.5H4a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z",
       fill: "currentColor",
@@ -16,6 +16,15 @@ function speakerIcon() {
       strokeLinecap: "round",
     }),
   );
+}
+
+/**
+ * The Settings nav glyph. The shell owns the button and icon container and
+ * passes the requested square edge; this component only supplies the drawing.
+ */
+function CodingSoundIcon(props) {
+  const size = typeof props?.size === "number" ? props.size : 16;
+  return speakerIcon(size);
 }
 
 function playIcon() {

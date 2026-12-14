@@ -17,7 +17,10 @@ function safeStorage() {
 /** The Host settings-form handle for this plugin, when a Config row exists. */
 function configFormHandle(ctx) {
   try {
-    const forms = ctx.configForms;
+    // `ctx.get` reads a service without declaring it in `inject`, so the sound
+    // plugin keeps loading on compositions that do not mount the settings form
+    // provider; a row with no Config simply has no handle.
+    const forms = typeof ctx.get === "function" ? ctx.get("configForms") : undefined;
     if (forms === null || forms === undefined || typeof forms.get !== "function") return undefined;
     return forms.get(SETTINGS_SCOPE);
   } catch {
@@ -31,6 +34,10 @@ function configFormHandle(ctx) {
  * @param {import('@deepseek-ai/cordis').Context} ctx client root context.
  */
 function apply(ctx) {
+  // Resolve required client services before allocating anything: an undeclared
+  // injection must fail the plugin while it still owns no resource.
+  const statusSource = ctx.uiSession.sessionStatus;
+  const currentSource = ctx.uiSession.adapter.current;
   const document = globalThis.document;
   const bus = new AudioBus();
   const host = configFormHandle(ctx);
@@ -174,21 +181,26 @@ function apply(ctx) {
             name: "settings.section",
             id: SECTION_ID,
             order: SECTION_ORDER,
-            // The host maps nav icons by section id and falls back to a gear for
-            // unknown ids, so the speaker glyph travels inside the label here and
-            // the stylesheet hides that fallback gear for this row only.
-            label: () =>
-              h(
-                "span",
-                { className: "dcs-nav", "data-coding-sound-nav": "" },
-                h("span", { className: "dcs-nav-icon", "aria-hidden": true }, speakerIcon()),
-                h("span", { className: "dcs-nav-text" }, t("nav")),
-              ),
+            // DSH resolves the nav glyph through `settings.section.icon` and
+            // falls back to its own icon for unknown section ids, so the label
+            // stays plain localized text.
+            label: () => t("nav"),
           },
           SoundSection,
         ),
       ),
     "coding-sound: settings section",
+  );
+
+  ctx.effect(
+    () =>
+      ctx.slots.inject("settings.section.icon", () =>
+        ctx.slots.register(
+          { name: "settings.section.icon", id: SECTION_ID, order: SECTION_ORDER },
+          CodingSoundIcon,
+        ),
+      ),
+    "coding-sound: settings nav icon",
   );
 
   // The audio graph may only start inside a gesture; opening the context there
@@ -197,11 +209,8 @@ function apply(ctx) {
   document?.addEventListener("keydown", unlock, { capture: true });
   document?.addEventListener("visibilitychange", onVisibility);
 
-  observer.start();
-  voices.startPulseScheduler();
-
-  const statusSource = ctx.uiSession.sessionStatus;
-  const currentSource = ctx.uiSession.adapter.current;
+  // Subscribe before starting timers or the transcript observer, so a failure
+  // leaves nothing running.
   const stopStatus = statusSource.subscribe(() => voices.apply(statusSource.getSnapshot()));
   const stopCurrent = currentSource.subscribe(() => {
     voices.setCurrent();
@@ -209,6 +218,9 @@ function apply(ctx) {
     void bus.resume();
   });
   voices.apply(statusSource.getSnapshot());
+
+  observer.start();
+  voices.startPulseScheduler();
 
   // The Host Config is the base layer when a row carries one; the browser's own
   // document always wins over it. Watching it keeps a Host-side edit effective
@@ -242,7 +254,10 @@ function apply(ctx) {
 }
 
 return {
-  inject: ["slots", "uiSession", "locale"],
+  // `uiSession.sessionStatus` is its own client service since DSH 0.2.2-rc.2:
+  // the table lives in @deepseek-ai/dsh-client-ui-session-status and must be
+  // declared here or reading it throws "cannot get property ... without inject".
+  inject: ["slots", "uiSession", "uiSession.sessionStatus", "locale"],
   apply,
   __test,
 };

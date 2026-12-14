@@ -50,12 +50,6 @@ const CSS = `
 .dcs-chip[aria-pressed="true"]{background:var(--dsw-alias-brand-primary,#2f6feb);border-color:transparent;color:#fff}
 .dcs-chip:disabled{opacity:.45;cursor:default}
 .dcs-chip:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,currentColor);outline-offset:2px}
-.dcs-nav{display:inline-flex;align-items:center;gap:6px;min-width:0;color:inherit}
-.dcs-nav-icon{display:inline-flex;flex:none;align-items:center}
-.dcs-nav-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* The shell's nav falls back to a gear for section ids it does not know; hide
-   that fallback only on the row carrying our own speaker label. */
-button:has(> span [data-coding-sound-nav])>svg{display:none}
 @media (prefers-reduced-motion: no-preference){.dcs-toggle svg{transition:transform .12s ease}}
 `;
 

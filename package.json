@@ -1,6 +1,6 @@
 {
   "name": "dsh-coding-sound",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Generative background music and notification chimes for DeepSeek Harness: hear whether the agent is thinking, still working, or waiting for you, without watching the screen.",
   "icon": "./icon.svg",
@@ -53,7 +53,8 @@
     "docs/preview.svg"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=18",
+    "dsh": "^0.3.0-rc.1"
   },
   "scripts": {
     "build": "node scripts/build-client.mjs",
@@ -72,6 +73,8 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-status",
         "@deepseek-ai/dsh-client-ui-settings"
       ]
     }
