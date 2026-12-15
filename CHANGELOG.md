@@ -4,6 +4,14 @@
 
 This file records public releases of `dsh-coding-sound`; each version ends with a one-line English summary.
 
+## [0.3.1] - 2026-12-15
+
+### Changed
+
+- **放宽宿主版本约束。** `engines.dsh` 从 `^0.3.0-rc.1`（仅 0.3.x）改为 `>=0.3.0-rc.1`，保留 0.2.x 不支持的下界，但不再限制最高版本；后续 DSH 0.4.0 及更高版本也可安装加载。同步更新 README 中英文兼容性说明与契约测试；版本升到 0.3.1。
+
+**English summary:** Relax the DSH host version constraint. `engines.dsh` changes from `^0.3.0-rc.1` (0.3.x only) to `>=0.3.0-rc.1`: the lower bound still excludes 0.2.x, but the upper bound is gone so later DSH releases, including 0.4.0 and beyond, can install and load the plugin. README compatibility notes (zh/en) and the manifest test are updated. Version 0.3.1.
+
 ## [0.3.0] - 2026-12-14
 
 ### Changed
