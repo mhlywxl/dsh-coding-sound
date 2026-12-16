@@ -16,7 +16,7 @@ DeepSeek Harness（DSH）声音插件：**用声音盯住 Agent**。模型输出
 | Web（`dsh web`，浏览器打开） | 在浏览器里使用、远程机器 | `web` profile |
 | 桌面端 DSH Desktop（`dsh-app://`） | 日常使用，推荐 | `desktop` profile，由桌面端管理 |
 
-- 支持 DSH 0.3.0-rc.1 及之后版本（`engines.dsh: >=0.3.0-rc.1`，不设最高版本）；0.2.x 不再支持。
+- 从 **DSH 0.2.0-rc.1 起**支持之后版本（`engines.dsh: >=0.2.0-rc.1`，不设最高版本）；当前针对 0.3.0-rc.1 构建。
 - 没有原生依赖、没有安装脚本，`client.js` 已预构建，macOS / Windows / Linux 行为一致。
 - 运行时不联网：所有声音由 Web Audio 实时合成，包内没有音频素材。
 
@@ -268,8 +268,8 @@ Generative background music and notification chimes for DeepSeek Harness (DSH): 
 ### Quick start
 
 **Pick where to run it:** Web (`dsh web`, browser, `web` profile) or DSH Desktop
-(`dsh-app://`, `desktop` profile managed by the app). DSH 0.3.0-rc.1 and later
-releases are supported (`engines.dsh: >=0.3.0-rc.1`, with no upper bound); 0.2.x is not. The package ships a prebuilt
+(`dsh-app://`, `desktop` profile managed by the app). DSH 0.2.0-rc.1 and later
+releases are supported (`engines.dsh: >=0.2.0-rc.1`, with no upper bound); this build targets 0.3.0-rc.1. The package ships a prebuilt
 `client.js`, has no native modules or install scripts, and makes no runtime
 network requests.
 

@@ -143,7 +143,7 @@ test("package manifest and cordis patch agree on the package name", () => {
   assert.equal(manifest.dsh.bundle.patch, "./cordis.patch.yml");
   assert.equal(manifest.dsh.client.platform, "web");
   assert.equal(manifest.dsh.client.immediately, true);
-  assert.equal(manifest.engines.dsh, ">=0.3.0-rc.1", "the client half declares the minimum DSH version without an upper bound");
+  assert.equal(manifest.engines.dsh, ">=0.2.0-rc.1", "the client half declares the minimum DSH version without an upper bound");
   assert.ok(
     manifest.dsh.client.inject.includes("@deepseek-ai/dsh-client-ui-session-status"),
     "the status table row must load before this plugin",
